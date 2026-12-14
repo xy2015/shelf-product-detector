@@ -1,0 +1,5 @@
+opencv-python-headless>=4.8
+numpy>=1.24
+
+# Optional dependency: required only when --backend onnx is used.
+# onnxruntime>=1.16
