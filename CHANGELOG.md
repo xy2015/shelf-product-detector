@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.3.0
+
+按 `shelf-goods-vi` 的工程结构补齐 Web 控制台：检测内核不变，新增服务端、前端与训练闭环。
+
+### 服务端
+
+- 新增 `backend/`：`config.py`、`database/`（SQLAlchemy 模型 + CRUD + seed）、`models/`（请求模型 +
+  `DetectionService`）、`routers/`（upload / detection / skus / report / annotate / training）、
+  `services/`（上传校验、路径沙箱、后台任务）、`training/`（prepare / train / export_onnx）。
+- SKU 库从 `skus.json` 扩展到 SQLite，参考图仍落盘；`DetectionService` 用 SKU 行签名缓存库与引擎，
+  编辑 SKU 后自动失效。
+- 新增路径沙箱：`image_path` 只接受上传/数据集目录内的绝对路径，堵住"接口可读任意文件"的问题。
+- 检测记录落库（四维分数、等级、耗时、完整 `detail`），提供分页历史、统计与 CSV/JSON 导出
+  （CSV 带 UTF-8 BOM）。
+- 标注工具打通检测 → 训练：`POST /api/annotate/from-record/{id}` 把检测框写成 YOLO 标签并复制原图。
+- 训练/导出以子进程任务运行，落 `runs/logs/`，可查状态与日志；未装 `ultralytics` 时接口明确拒绝。
+- 启动时自动生成 6 个合成演示 SKU 与演示货架图，空环境也能一次跑通。
+
+### 前端
+
+- 新增 `frontend/`：Vue3 + TypeScript + Element Plus + Vite，六个页面（仪表盘、商品检测、
+  检测记录、SKU 库、标注工具、模型训练），`/api`、`/uploads` 由 Vite 代理。
+- 构建产物存在时由 FastAPI 托管，前端路由回落到 `index.html`，单进程即可部署。
+
+### 交付与运维
+
+- 新增 `Dockerfile`（Node 构建 + Python 运行两阶段）与 `docker-compose.yml`（`/data` 卷持久化）。
+- 新增 `docs/manual.md` 使用手册；README 重写为"内核 + 控制台"双入口。
+- 新增 `tests/test_backend.py`（8 个集成用例，临时数据目录 + `TestClient`），内核单测仍为 155 个。
+
 ## 0.2.0
 
 重构版本，重点在检测质量、可维护性与可复现的工程实践。不兼容变更列在最后。

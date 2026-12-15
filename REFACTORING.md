@@ -3,6 +3,26 @@
 本次重构以同机实测为依据，逐条记录"原有缺陷 → 触发方式 → 修复 → 验证方式"。
 所有耗时数字取自 6 核 CPU、Python 3.13.12、OpenCV 5.0.0、NumPy 2.5.3。
 
+## 0. 0.3.0：按 shelf-goods-vi 补齐全栈工程结构
+
+0.1.x 是一个"能跑的单文件 demo + 静态网页"，0.2.0 把检测内核做成了可维护的库，0.3.0 解决
+**工程形态**问题：没有服务端、没有持久化、标注与训练脱节、网页只是浏览器内的近似实现。
+
+| 原状 | 问题 | 现在 |
+|---|---|---|
+| 只有 CLI 与 `skus.json` | 多用户/多轮使用没有状态，历史记录只能靠文件目录 | `backend/` + SQLite：SKU 表、检测记录表、训练任务表；`skus.json` 仍可被 CLI 读取 |
+| `docs/index.html` 的 JS 近似实现 | 与 Python 结果不一致，曾被质疑"分数是假的" | FastAPI 直接跑真实引擎；控制台与 CLI 共用同一个 `TemplateDetector` |
+| 无上传接口 | 浏览器无法把图交给 Python 侧 | `POST /api/upload/image`（类型/大小校验 + 可解码性检查） |
+| 无标注流程 | 想换 YOLO 后端只能手工画框 | 标注工具 + `from-record` 预标注，检测结果直接变 YOLO 标签 |
+| 训练只有 README 里的命令 | 无法在界面上看到训练状态与日志 | `training/prepare_dataset｜train｜export_onnx` + 后台任务表 + 日志查看 |
+| 参考项目 `main.py` 接受任意 `image_path` | 接口可被用来读取服务器上任意文件 | `services/files.resolve_image_path` 限定在上传/数据集目录内，越界 400 |
+| 参考项目训练页只给 CLI 提示 | 用户以为按钮坏了 | 状态、数据集生成、训练/导出、任务日志全部可点 |
+
+对齐的约定：`backend/config.py` 环境变量化、`database/{models,crud,database,init_db}`、
+`models/` 放业务服务、`routers/` 一资源一路由、`training/` 三个脚本、`docs/manual.md` 手册、
+`Dockerfile` + `docker-compose.yml`。差异见 `docs/manual.md` 第 8 节（本项目默认模板匹配、
+分析维度用 `misplace` 而非原项目的 `scatter`）。
+
 ## 1. 检测性能崩塌
 
 **现象**：`Detector` 对每个 SKU 跑 5 个尺度、全分辨率、**彩色三通道** `matchTemplate`，

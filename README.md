@@ -1,19 +1,74 @@
 # Shelf Product Detector
 
-本地货架商品检测工具：用 OpenCV 模板匹配（可选 ONNX / YOLO 后端）在货架照片里定位 SKU 商品，
+本地货架商品检测系统：用 OpenCV 模板匹配（可选 ONNX / YOLO 后端）在货架照片里定位 SKU 商品，
 输出标注图、结构化 JSON 报告、CSV 清单和陈列分析评分。示例数据由脚本在本地生成，克隆后无需下载
 数据集或模型权重即可跑通全流程。
 
-> 0.2.0 是一次完整重构：粗到细的检测流水线、可校验的配置对象、相对量化的陈列分析、
-> 修复过的 ONNX 后处理、Windows 脚本与 155 个单元测试。问题清单与修复对照见
-> [REFACTORING.md](REFACTORING.md)，版本变更见 [CHANGELOG.md](CHANGELOG.md)。
+两个入口共用同一套检测内核：
+
+- **命令行 / Python 库**（`shelf_detector/`）：无服务依赖，适合批处理与嵌入脚本；
+- **Web 控制台**（`backend/` FastAPI + `frontend/` Vue3）：SKU 库管理、图片检测、历史记录与报表、
+  标注工具、训练与 ONNX 导出，工程结构参照 [shelf-goods-vi](https://github.com/xy2015/shelf-goods-vi)
+  的 `config.py` / `database/` / `models/` / `routers/` / `training/` 分层。
+
+> 版本历史：0.2.0 重构检测流水线（粗到细、可校验配置、修复 ONNX 后处理、155 个单测）；
+> 0.3.0 补齐全栈控制台（SQLite 持久化、REST API、Vue 控制台、训练闭环、Docker）。
+> 问题清单与修复对照见 [REFACTORING.md](REFACTORING.md)，使用手册见 [docs/manual.md](docs/manual.md)，
+> 版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 在线演示
 
 GitHub Pages：<https://xy2015.github.io/shelf-product-detector/>
 
 网页端是**零依赖的演示实现**：浏览器内做颜色分割 + 最近邻匹配 + NMS，用于展示交互与报告格式，
-它不是 Python 侧的模板匹配引擎。真实照片请用下面的 CLI。
+它不是 Python 侧的模板匹配引擎，也没有后端能力。真实照片与完整流程请用下面的 Web 控制台或 CLI。
+
+## Web 控制台
+
+```bash
+git clone https://github.com/xy2015/shelf-product-detector.git
+cd shelf-product-detector
+
+python3 -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r backend/requirements.txt
+pip install -e .                                        # 让后端 import 到 shelf_detector
+
+cd frontend && npm install && npm run build && cd ..     # 可选：不构建则只用 API
+
+cd backend
+uvicorn main:app --host 0.0.0.0 --port 8000             # 打开 http://localhost:8000
+```
+
+首次启动会建表并**自动生成 6 个合成演示 SKU**（参考图 + 演示货架图都落在 `backend/uploads/`），
+所以不用准备素材就能点「演示图片」看到完整结果。前端构建产物存在时，`main.py` 会顺带托管
+`/`（含 `/detection` 这类前端路由），一个进程即可对外服务；只跑 API 时删掉 `frontend/dist` 即可。
+
+### 页面
+
+| 页面 | 做什么 |
+|---|---|
+| 仪表盘 | 累计/今日检测数、平均总分、四维平均分、SKU 排面排行、最近结果缩略图 |
+| 商品检测 | 上传或演示图 → 调阈值/后端 → 标注图与原图对照、SKU 汇总表、排面明细、导出 CSV/JSON |
+| 检测记录 | 分页历史 + 详情弹窗（四维分数、问题数、SKU 汇总）、删除、整表 CSV 导出 |
+| SKU 库 | 参考图上传与替换、阈值编辑、`validate` 校验问题列表、一键重建演示库 |
+| 标注工具 | 数据集图片管理、Canvas 拖框/右键删框、YOLO 标签读写、**从检测记录一键预标注** |
+| 模型训练 | 数据集统计、生成 `dataset.yaml`、提交 YOLOv8 训练 / ONNX 导出任务、查看任务日志 |
+
+### API
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/upload/image` | 上传货架图，返回绝对 `filepath` 与 `/uploads/...` URL |
+| POST | `/api/detection/run` | `{image_path, threshold?, backend?}` → 检测 + 分析 + 落库 |
+| POST | `/api/detection/demo` | 用内置合成货架图跑一次 |
+| GET | `/api/detection/history` `/record/{id}` | 历史与详情（含完整 `detail`） |
+| GET/POST/PUT/DELETE | `/api/skus` `/api/skus/{sku_id}` | SKU 库增删改查、参考图上传/替换、`/validate` |
+| GET | `/api/report/statistics` `/records` | 仪表盘统计、全量记录 |
+| GET | `/api/report/export/record/{id}?fmt=csv\|json` | 单次检测导出（CSV 带 UTF-8 BOM） |
+| GET/POST | `/api/annotate/...` | 类别、图片、标签读写、`from-record/{id}` 预标注 |
+| GET/POST | `/api/training/...` | 状态、`prepare`、`train`、`export`、任务列表与日志 |
+
+完整参数、目录约定与排障见 [docs/manual.md](docs/manual.md)。
 
 ## 主要能力
 
@@ -27,8 +82,11 @@ GitHub Pages：<https://xy2015.github.io/shelf-product-detector/>
 | 报告 | `report.json`（schema v2）、`report.csv`（UTF-8 BOM）、`summary.csv` |
 | 批处理 | 目录/glob、递归、`--limit`、`--continue-on-error`、`batch_summary.json` |
 | 库校验 | `validate` 子命令检查缺文件、坏 JSON、重复 id、阈值越界、参考图无纹理 |
+| Web 控制台 | 六个页面：仪表盘、商品检测、检测记录、SKU 库、标注工具、模型训练 |
+| REST API | 上传、检测、SKU 增删改查、统计与 CSV/JSON 导出、YOLO 标签读写、训练/导出任务与日志 |
+| 数据闭环 | 检测结果 → 一键生成 YOLO 预标注 → 生成 dataset.yaml → 微调 → 导出 ONNX → 切 `onnx` 后端 |
 
-## 快速开始
+## 命令行快速开始
 
 ```bash
 git clone https://github.com/xy2015/shelf-product-detector.git
@@ -189,20 +247,24 @@ scale_x1.5       1140x1028        6      6     406.8      425.5
 ## 开发与测试
 
 ```bash
-PYTHONPATH=. python3 -m unittest discover -s tests -v   # 155 个用例
+PYTHONPATH=. python3 -m unittest discover -s tests -v   # 163 个用例（155 内核 + 8 后端集成）
 pip install -e ".[dev]"
 ruff check .
 node scripts/check_web_demo.js                          # 静态演示的回归检查
 python benchmarks/benchmark.py --repeats 5 --json benchmarks/results.json
 python scripts/build_docs_assets.py                     # 重新生成 docs/ 的示例报告
+cd frontend && npm run build                            # 控制台构建（产物由 FastAPI 托管）
 ```
 
-CI 覆盖 Python 3.10–3.13（Linux）+ Windows/macOS 单版本、`ruff` 与网页演示冒烟测试。
+后端集成测试用 `TestClient` 打真实路由，数据目录与 SQLite 都在临时目录里，不会污染
+`backend/uploads`；覆盖上传、检测、记录、SKU 增删改查、报表导出、标注回写与数据集生成。
+
+CI 覆盖 Python 3.10–3.13（Linux）+ Windows/macOS 单版本、`ruff`、网页演示冒烟测试与后端集成测试。
 
 ## 目录结构
 
 ```text
-shelf_detector/
+shelf_detector/            # 检测内核（CLI 与后端共用）
 ├── config.py         # TemplateConfig / OnnxConfig / AnalysisConfig（构造即校验）
 ├── models.py         # Sku / Detection / SkuSummary / AnalysisResult / Report
 ├── geometry.py       # 向量化 NMS、局部极大值、letterbox、坐标映射
@@ -213,13 +275,35 @@ shelf_detector/
 ├── report.py         # JSON / CSV（BOM）导出
 ├── demo_data.py      # 带纹理的合成货架与参考图生成
 ├── backends/         # template / onnx_yolo + 注册表工厂
-├── cli.py            # demo / detect / batch / validate / analyze
-└── __main__.py       # python -m shelf_detector
-benchmarks/benchmark.py     # 延迟、密集场景、尺度鲁棒性
-scripts/                    # run_demo.sh / run_demo.ps1 / build_docs_assets.py / check_web_demo.js
-docs/                       # GitHub Pages 静态演示（数据由脚本生成）
-tests/                      # 155 个 unittest 用例
+└── cli.py            # demo / detect / batch / validate / analyze
+
+backend/                   # FastAPI 服务（结构对齐 shelf-goods-vi）
+├── main.py                 # 应用装配、静态托管、/api/health、/api/meta
+├── config.py               # 路径/阈值/端口，全部可用环境变量覆盖
+├── database/               # SQLAlchemy 模型、CRUD、建表与演示库 seed
+├── models/                 # 请求模型 + DetectionService（库缓存、后端选择、分析）
+├── routers/                # upload / detection / skus / report / annotate / training
+├── services/               # 上传校验、路径沙箱、后台任务与日志
+├── training/               # prepare_dataset / train / export_onnx
+└── requirements.txt        # 运行依赖；ml-requirements.txt 为训练可选项
+
+frontend/                  # Vue3 + TS + Element Plus + Vite 控制台
+└── src/{api,router,views}/ # 六个视图 + axios 客户端 + 路由
+
+docs/                      # GitHub Pages 静态演示 + manual.md 使用手册
+benchmarks/ scripts/ tests/ examples/
+Dockerfile docker-compose.yml
 ```
+
+## Docker 部署
+
+```bash
+docker compose up --build      # http://localhost:8000
+```
+
+镜像两阶段构建：Node 阶段产出 `frontend/dist`，Python 阶段安装 `backend/requirements.txt` 与
+`shelf_detector` 并托管构建产物；`uploads/`、`dataset/`、`runs/`、`weights/`、`exports/` 通过卷挂载到
+宿主机，重建容器不丢数据与训练结果。
 
 ## 适用范围与限制
 
