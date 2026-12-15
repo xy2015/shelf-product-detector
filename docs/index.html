@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shelf Product Detector — 在线演示</title>
+    <meta
+      name="description"
+      content="GitHub Pages demo for the OpenCV shelf product detector: template matching, NMS, annotated detections and JSON/CSV reports."
+    />
+    <link rel="stylesheet" href="assets/style.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <div class="hero-inner">
+        <p class="eyebrow">OpenCV · Python · Multi-scale Template Matching · NMS</p>
+        <h1>Shelf Product Detector</h1>
+        <p class="subtitle">
+          货架商品检测静态演示：展示本地模板匹配后端输出的标注图、检测框坐标、置信度与结构化报告。
+        </p>
+        <div class="hero-actions">
+          <a class="button primary" href="https://github.com/xy2015/shelf-product-detector" target="_blank" rel="noopener noreferrer">查看 GitHub 仓库</a>
+          <a class="button ghost" href="assets/report.json" download>下载 JSON 报告</a>
+          <a class="button ghost" href="assets/report.csv" download>下载 CSV 清单</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="stats" aria-label="Detection summary">
+        <article class="stat-card">
+          <span id="detection-count" class="stat-value">—</span>
+          <span class="stat-label">检测商品</span>
+        </article>
+        <article class="stat-card">
+          <span id="image-size" class="stat-value">—</span>
+          <span class="stat-label">图片尺寸</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-value">Template</span>
+          <span class="stat-label">默认检测后端</span>
+        </article>
+      </section>
+
+      <section class="demo-grid">
+        <figure class="result-card">
+          <div class="image-wrap">
+            <svg
+              id="annotated-svg"
+              viewBox="0 0 1200 780"
+              role="img"
+              aria-label="Annotated shelf product detection result rendered from saved report"
+            ></svg>
+          </div>
+          <figcaption>
+            标注图由本地 OpenCV 模板匹配 Demo 生成；页面只展示保存后的结果，不在浏览器内执行模型推理。
+          </figcaption>
+        </figure>
+
+        <aside class="report-card">
+          <div class="section-title">
+            <h2>检测结果</h2>
+            <span id="backend-label" class="pill">Offline template backend</span>
+          </div>
+          <ul id="detection-list" class="detection-list"></ul>
+        </aside>
+      </section>
+
+      <section class="notes">
+        <h2>演示说明</h2>
+        <ul>
+          <li>默认后端使用 OpenCV <code>matchTemplate</code> 多尺度匹配，并通过全局 NMS 去除重复框。</li>
+          <li>ONNX/YOLO 是可选 CLI 后端；仓库不捆绑模型权重，当前页面也不加载 ONNX Runtime。</li>
+          <li>示例货架图与参考图由 <code>scripts/run_demo.sh</code> 本地生成，测试使用合成图片，不依赖公开数据集。</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>MIT License · Shelf Product Detector</span>
+      <a href="https://github.com/xy2015/shelf-product-detector" target="_blank" rel="noopener noreferrer">xy2015/shelf-product-detector</a>
+    </footer>
+
+    <script src="assets/report-data.js"></script>
+    <script src="assets/app.js"></script>
+  </body>
+</html>

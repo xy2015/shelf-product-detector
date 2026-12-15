@@ -2,6 +2,12 @@
 
 本地货架商品检测 Demo：基于 OpenCV 模板匹配，在货架图片中定位 SKU 商品，输出标注图、JSON 报告和 CSV 清单。项目不依赖深度学习模型下载，示例数据由脚本本地生成，可直接离线运行。
 
+## 在线演示
+
+GitHub Pages 静态演示：<https://xy2015.github.io/shelf-product-detector/>
+
+页面展示已保存的模板匹配检测结果、标注图、检测框坐标、置信度和报告下载入口；浏览器内不执行 OpenCV 或 ONNX 推理。
+
 ## 功能
 
 - 按 SKU 参考图在货架图片中匹配商品位置
@@ -93,6 +99,12 @@ shelf-product-detector/
 │   └── test_report.py       # JSON / CSV 导出测试
 ├── scripts/
 │   └── run_demo.sh          # Demo 一键运行脚本
+├── docs/                    # GitHub Pages 静态演示页面与资源
+│   ├── index.html
+│   └── assets/
+├── .github/workflows/
+│   ├── tests.yml            # 单元测试 CI
+│   └── pages.yml            # GitHub Pages 部署工作流
 ├── pyproject.toml
 ├── requirements.txt
 └── LICENSE

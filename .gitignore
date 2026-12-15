@@ -16,3 +16,6 @@ examples/references/*.png
 examples/shelf.jpg
 examples/output/
 examples/output/*.tmp
+
+# Local annotated image data URI kept out of the static repository
+docs/assets/annotated.js
