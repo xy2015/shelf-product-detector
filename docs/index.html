@@ -3,31 +3,68 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Shelf Product Detector — 在线演示</title>
+    <title>货架商品检测演示</title>
     <meta
       name="description"
-      content="GitHub Pages demo for the OpenCV shelf product detector: template matching, NMS, annotated detections and JSON/CSV reports."
+      content="货架商品检测中文在线演示：上传货架图片，运行浏览器内置模板匹配，查看检测框、坐标、置信度和 JSON/CSV 报告。"
     />
     <link rel="stylesheet" href="assets/style.css" />
   </head>
   <body>
     <header class="hero">
       <div class="hero-inner">
-        <p class="eyebrow">OpenCV · Python · Multi-scale Template Matching · NMS</p>
-        <h1>Shelf Product Detector</h1>
+        <p class="eyebrow">浏览器模板匹配 · 多商品定位 · NMS 去重 · 报告导出</p>
+        <h1>货架商品检测演示</h1>
         <p class="subtitle">
-          货架商品检测静态演示：展示本地模板匹配后端输出的标注图、检测框坐标、置信度与结构化报告。
+          上传货架图片后运行内置示例检测流程，页面会标注商品位置、SKU、坐标和置信度，并提供 JSON / CSV 报告下载。
         </p>
         <div class="hero-actions">
           <a class="button primary" href="https://github.com/xy2015/shelf-product-detector" target="_blank" rel="noopener noreferrer">查看 GitHub 仓库</a>
-          <a class="button ghost" href="assets/report.json" download>下载 JSON 报告</a>
-          <a class="button ghost" href="assets/report.csv" download>下载 CSV 清单</a>
+          <a class="button ghost" id="download-json" href="assets/report.json" download>下载 JSON 报告</a>
+          <a class="button ghost" id="download-csv" href="assets/report.csv" download>下载 CSV 清单</a>
         </div>
       </div>
     </header>
 
     <main class="container">
-      <section class="stats" aria-label="Detection summary">
+      <section class="control-card" aria-label="检测参数与图片上传">
+        <div class="control-grid">
+          <div class="upload-box" id="drop-zone" tabindex="0" role="button" aria-label="上传货架图片">
+            <input type="file" id="image-input" accept="image/*" hidden />
+            <strong>点击或拖拽上传货架图片</strong>
+            <span id="file-name">当前未选择图片，页面已加载内置示例货架</span>
+            <small>支持 JPG、PNG、WebP 等浏览器可读取的图片格式</small>
+          </div>
+
+          <div class="settings">
+            <div class="field">
+              <label for="backend-select">检测后端</label>
+              <select id="backend-select">
+                <option value="template">浏览器模板匹配（离线演示）</option>
+                <option value="onnx" disabled>ONNX / YOLO（需模型后端，当前未启用）</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="threshold-range">置信度阈值：<output id="threshold-value">72%</output></label>
+              <input type="range" id="threshold-range" min="0.50" max="0.95" step="0.01" value="0.72" />
+            </div>
+
+            <div class="field">
+              <label for="iou-range">NMS IoU 阈值：<output id="iou-value">35%</output></label>
+              <input type="range" id="iou-range" min="0.20" max="0.60" step="0.01" value="0.35" />
+            </div>
+
+            <div class="button-row">
+              <button class="button primary" id="run-detection" type="button">开始检测</button>
+              <button class="button secondary" id="load-sample" type="button">加载示例图片</button>
+              <button class="button secondary" id="reset-page" type="button">重置结果</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="stats" aria-label="检测概览">
         <article class="stat-card">
           <span id="detection-count" class="stat-value">—</span>
           <span class="stat-label">检测商品</span>
@@ -37,41 +74,34 @@
           <span class="stat-label">图片尺寸</span>
         </article>
         <article class="stat-card">
-          <span class="stat-value">Template</span>
-          <span class="stat-label">默认检测后端</span>
+          <span id="backend-value" class="stat-value">模板匹配</span>
+          <span class="stat-label">当前检测后端</span>
         </article>
       </section>
 
       <section class="demo-grid">
         <figure class="result-card">
           <div class="image-wrap">
-            <svg
-              id="annotated-svg"
-              viewBox="0 0 1200 780"
-              role="img"
-              aria-label="Annotated shelf product detection result rendered from saved report"
-            ></svg>
+            <canvas id="result-canvas" role="img" aria-label="货架商品检测标注结果"></canvas>
           </div>
-          <figcaption>
-            标注图由本地 OpenCV 模板匹配 Demo 生成；页面只展示保存后的结果，不在浏览器内执行模型推理。
-          </figcaption>
+          <figcaption id="status-text">正在准备示例检测结果……</figcaption>
         </figure>
 
         <aside class="report-card">
           <div class="section-title">
             <h2>检测结果</h2>
-            <span id="backend-label" class="pill">Offline template backend</span>
+            <span id="backend-label" class="pill">浏览器离线模板匹配</span>
           </div>
           <ul id="detection-list" class="detection-list"></ul>
         </aside>
       </section>
 
       <section class="notes">
-        <h2>演示说明</h2>
+        <h2>使用说明与限制</h2>
         <ul>
-          <li>默认后端使用 OpenCV <code>matchTemplate</code> 多尺度匹配，并通过全局 NMS 去除重复框。</li>
-          <li>ONNX/YOLO 是可选 CLI 后端；仓库不捆绑模型权重，当前页面也不加载 ONNX Runtime。</li>
-          <li>示例货架图与参考图由 <code>scripts/run_demo.sh</code> 本地生成，测试使用合成图片，不依赖公开数据集。</li>
+          <li>内置浏览器检测用于静态页面演示，会基于商品颜色与卡片结构定位示例商品；真实复杂照片建议使用仓库中的 Python OpenCV CLI。</li>
+          <li>ONNX / YOLO 是仓库命令行可选后端；GitHub Pages 静态页面不捆绑模型权重，也不会在浏览器内加载 ONNX Runtime。</li>
+          <li>检测报告包含 SKU 编号、商品名称、边界框坐标、尺寸、置信度和图像文件名，可下载 JSON 或 CSV 继续处理。</li>
         </ul>
       </section>
     </main>
@@ -82,6 +112,7 @@
     </footer>
 
     <script src="assets/report-data.js"></script>
+    <script src="assets/detector.js"></script>
     <script src="assets/app.js"></script>
   </body>
 </html>
