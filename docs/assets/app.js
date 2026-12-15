@@ -146,14 +146,27 @@ function updateReportLinks(report) {
   const jsonBlob = new Blob([JSON.stringify(report, null, 2)], {
     type: "application/json;charset=utf-8",
   });
+  // The BOM keeps Excel (especially on Windows) from rendering CJK SKU names as
+  // mojibake; the column order matches the CLI's report.csv.
+  const header = "sku_id,sku_name,x,y,w,h,score,center_x,center_y";
   const csvRows = [
-    "sku_id,sku_name,x,y,w,h,score",
+    header,
     ...report.detections.map(
       (detection) =>
-        `${detection.sku_id},${detection.sku_name},${detection.x},${detection.y},${detection.w},${detection.h},${detection.score.toFixed(6)}`
+        [
+          detection.sku_id,
+          `"${detection.sku_name}"`,
+          detection.x,
+          detection.y,
+          detection.w,
+          detection.h,
+          detection.score.toFixed(6),
+          (detection.x + detection.w / 2).toFixed(1),
+          (detection.y + detection.h / 2).toFixed(1),
+        ].join(",")
     ),
-  ].join("\n");
-  const csvBlob = new Blob([csvRows], {
+  ].join("\r\n");
+  const csvBlob = new Blob([`\ufeff${csvRows}`], {
     type: "text/csv;charset=utf-8",
   });
 
@@ -167,13 +180,13 @@ function renderReport(report) {
   elements.count.textContent = String(report.detection_count);
   elements.imageSize.textContent = `${report.width}×${report.height}`;
   elements.backendValue.textContent =
-    elements.backend.value === "onnx" ? "ONNX / YOLO" : "模板匹配";
+    elements.backend.value === "onnx" ? "ONNX / YOLO" : "颜色分割";
   elements.backendLabel.textContent =
     elements.backend.value === "onnx"
       ? "ONNX 后端未在静态页面启用"
-      : "浏览器离线模板匹配";
+      : "浏览器离线颜色分割";
   elements.status.textContent = report.detection_count
-    ? `已完成检测，共识别 ${report.detection_count} 个商品。`
+    ? `已完成检测，共识别 ${report.detection_count} 个商品（评分为颜色相似度，不是模型置信度）。`
     : "当前图片未识别到符合阈值的商品。";
 
   drawResult(report);

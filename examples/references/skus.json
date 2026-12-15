@@ -4,37 +4,37 @@
       "id": "sku-a",
       "name": "Orange Soda",
       "reference": "sku-a.png",
-      "threshold": 0.70
+      "threshold": 0.7
     },
     {
       "id": "sku-b",
       "name": "Green Tea",
       "reference": "sku-b.png",
-      "threshold": 0.70
+      "threshold": 0.7
     },
     {
       "id": "sku-c",
       "name": "Blue Water",
       "reference": "sku-c.png",
-      "threshold": 0.70
+      "threshold": 0.7
     },
     {
       "id": "sku-d",
       "name": "Red Snack",
       "reference": "sku-d.png",
-      "threshold": 0.70
+      "threshold": 0.7
     },
     {
       "id": "sku-e",
       "name": "Purple Jam",
       "reference": "sku-e.png",
-      "threshold": 0.70
+      "threshold": 0.7
     },
     {
       "id": "sku-f",
       "name": "Mint Candy",
       "reference": "sku-f.png",
-      "threshold": 0.70
+      "threshold": 0.7
     }
   ]
 }

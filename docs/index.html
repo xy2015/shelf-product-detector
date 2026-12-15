@@ -6,17 +6,17 @@
     <title>货架商品检测演示</title>
     <meta
       name="description"
-      content="货架商品检测中文在线演示：上传货架图片，运行浏览器内置模板匹配，查看检测框、坐标、置信度和 JSON/CSV 报告。"
+      content="货架商品检测中文在线演示：上传货架图片，运行浏览器内置颜色分割，查看检测框、坐标、相似度评分和 JSON/CSV 报告。"
     />
     <link rel="stylesheet" href="assets/style.css" />
   </head>
   <body>
     <header class="hero">
       <div class="hero-inner">
-        <p class="eyebrow">浏览器模板匹配 · 多商品定位 · NMS 去重 · 报告导出</p>
+        <p class="eyebrow">浏览器颜色分割 · 多商品定位 · NMS 去重 · 报告导出</p>
         <h1>货架商品检测演示</h1>
         <p class="subtitle">
-          上传货架图片后运行内置示例检测流程，页面会标注商品位置、SKU、坐标和置信度，并提供 JSON / CSV 报告下载。
+          上传货架图片后运行浏览器内置的离线检测流程，页面会标注商品位置、SKU、坐标和颜色相似度评分，并提供 JSON / CSV 报告下载。浏览器演示只做颜色分割与最近邻匹配，不做卷积模板匹配，评分低于阈值的色块会被直接丢弃。
         </p>
         <div class="hero-actions">
           <a class="button primary" href="https://github.com/xy2015/shelf-product-detector" target="_blank" rel="noopener noreferrer">查看 GitHub 仓库</a>
@@ -40,13 +40,13 @@
             <div class="field">
               <label for="backend-select">检测后端</label>
               <select id="backend-select">
-                <option value="template">浏览器模板匹配（离线演示）</option>
+                <option value="template">浏览器颜色分割（离线演示）</option>
                 <option value="onnx" disabled>ONNX / YOLO（需模型后端，当前未启用）</option>
               </select>
             </div>
 
             <div class="field">
-              <label for="threshold-range">置信度阈值：<output id="threshold-value">72%</output></label>
+              <label for="threshold-range">相似度阈值：<output id="threshold-value">72%</output></label>
               <input type="range" id="threshold-range" min="0.50" max="0.95" step="0.01" value="0.72" />
             </div>
 
@@ -74,7 +74,7 @@
           <span class="stat-label">图片尺寸</span>
         </article>
         <article class="stat-card">
-          <span id="backend-value" class="stat-value">模板匹配</span>
+          <span id="backend-value" class="stat-value">颜色分割</span>
           <span class="stat-label">当前检测后端</span>
         </article>
       </section>
@@ -90,7 +90,7 @@
         <aside class="report-card">
           <div class="section-title">
             <h2>检测结果</h2>
-            <span id="backend-label" class="pill">浏览器离线模板匹配</span>
+            <span id="backend-label" class="pill">浏览器离线颜色分割</span>
           </div>
           <ul id="detection-list" class="detection-list"></ul>
         </aside>
@@ -99,9 +99,9 @@
       <section class="notes">
         <h2>使用说明与限制</h2>
         <ul>
-          <li>内置浏览器检测用于静态页面演示，会基于商品颜色与卡片结构定位示例商品；真实复杂照片建议使用仓库中的 Python OpenCV CLI。</li>
+          <li>内置浏览器检测只做颜色分割 + 最近邻匹配，用于零依赖的静态演示；它没有卷积模板匹配的能力，真实复杂照片请使用仓库里的 Python OpenCV CLI。</li>
           <li>ONNX / YOLO 是仓库命令行可选后端；GitHub Pages 静态页面不捆绑模型权重，也不会在浏览器内加载 ONNX Runtime。</li>
-          <li>检测报告包含 SKU 编号、商品名称、边界框坐标、尺寸、置信度和图像文件名，可下载 JSON 或 CSV 继续处理。</li>
+          <li>检测报告包含 SKU 编号、商品名称、边界框坐标、尺寸、颜色相似度评分和图像文件名，可下载 JSON 或 CSV 继续处理；CSV 带 UTF-8 BOM，Excel 打开中文不乱码。</li>
         </ul>
       </section>
     </main>

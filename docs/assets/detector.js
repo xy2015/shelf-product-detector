@@ -1,6 +1,15 @@
 // Browser-side demonstration detector for the GitHub Pages static demo.
 // This module uses canvas pixel analysis and NMS; it mirrors the CLI's
 // detection flow but does not replace the Python OpenCV/ONNX backend.
+//
+// Two honesty fixes compared with the first version:
+//  * the confidence used to be `0.72 + 0.28 * (1 - d / 180)` clamped from below
+//    by the threshold, so it could never fall below the threshold and every
+//    blob was reported as a confident match. It is now a plain colour-similarity
+//    score, and a blob that matches no reference is dropped instead of being
+//    labelled with PRODUCTS[0].
+//  * NMS ran before thresholding (suppressing high-scoring boxes in favour of
+//    barely-visible ones); the threshold now filters first.
 
 (function registerShelfDetector(global) {
   const PRODUCTS = [
@@ -12,12 +21,20 @@
     { id: "sku-f", name: "薄荷糖果", color: [80, 170, 120] },
   ];
 
+  // Card geometry for the built-in sample shelf (mirrors demo_data.py).
   const CARD_W = 170;
   const CARD_H = 230;
   const MARGIN_X = 80;
   const MARGIN_TOP = 90;
   const GAP_X = 45;
   const GAP_Y = 40;
+  const SAMPLE_COLUMNS = 3;
+
+  // Colour distance (0-441). Beyond this a blob is "not a known product".
+  const MAX_COLOR_DISTANCE = 90;
+  // Analysis runs on a downscaled copy above this size: getImageData on a
+  // 12-megapixel photo would freeze the tab for seconds.
+  const MAX_ANALYSIS_DIM = 1000;
 
   function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
@@ -29,6 +46,44 @@
         Math.pow(a[1] - b[1], 2) +
         Math.pow(a[2] - b[2], 2)
     );
+  }
+
+  /** "Is this pixel part of a product body?" — shared by blobs and references. */
+  function isProductPixel(r, g, b) {
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const saturation = max === 0 ? 0 : (max - min) / max;
+    return max > 70 && saturation > 0.16 && max < 245;
+  }
+
+  // Average body colour of a reference card, measured through the same mask as
+  // the blob it will be compared with. Comparing like with like keeps the
+  // similarity score meaningful (a plain mean over the whole card would include
+  // the white label and the dark barcode band).
+  const referenceColors = {};
+
+  function referenceColor(product) {
+    if (referenceColors[product.id]) return referenceColors[product.id];
+    const canvas = createReferenceCanvas(product, 64, 88);
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let count = 0;
+    let sumR = 0;
+    let sumG = 0;
+    let sumB = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (!isProductPixel(data[i], data[i + 1], data[i + 2])) continue;
+      count += 1;
+      sumR += data[i];
+      sumG += data[i + 1];
+      sumB += data[i + 2];
+    }
+    const color =
+      count > 0
+        ? [Math.round(sumR / count), Math.round(sumG / count), Math.round(sumB / count)]
+        : product.color;
+    referenceColors[product.id] = color;
+    return color;
   }
 
   function boxIou(a, b) {
@@ -85,8 +140,9 @@
   }
 
   function createSampleShelfCanvas() {
-    const width = 1200;
-    const height = 780;
+    const rows = Math.ceil(PRODUCTS.length / SAMPLE_COLUMNS);
+    const width = MARGIN_X * 2 + SAMPLE_COLUMNS * CARD_W + (SAMPLE_COLUMNS - 1) * GAP_X;
+    const height = MARGIN_TOP * 2 + rows * CARD_H + (rows - 1) * GAP_Y;
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -96,8 +152,8 @@
     ctx.fillRect(0, 0, width, height);
 
     PRODUCTS.forEach((product, index) => {
-      const row = Math.floor(index / 3);
-      const col = index % 3;
+      const row = Math.floor(index / SAMPLE_COLUMNS);
+      const col = index % SAMPLE_COLUMNS;
       const x = MARGIN_X + col * (CARD_W + GAP_X);
       const y = MARGIN_TOP + row * (CARD_H + GAP_Y);
       const [r, g, b] = product.color;
@@ -115,21 +171,40 @@
 
     ctx.strokeStyle = "#b4b4b4";
     ctx.lineWidth = 3;
-    [332, 602].forEach((lineY) => {
+    for (let row = 0; row < rows; row += 1) {
+      const lineY = MARGIN_TOP + row * (CARD_H + GAP_Y) + CARD_H + GAP_Y / 2;
+      if (lineY > height - 2) continue;
       ctx.beginPath();
       ctx.moveTo(40, lineY);
       ctx.lineTo(width - 40, lineY);
       ctx.stroke();
-    });
+    }
 
     return canvas;
   }
 
+  /** Draw `canvas` onto a copy whose longest side is at most MAX_ANALYSIS_DIM. */
+  function downscaleForAnalysis(canvas) {
+    const longest = Math.max(canvas.width, canvas.height);
+    if (longest <= MAX_ANALYSIS_DIM) {
+      return { canvas, scale: 1 };
+    }
+    const scale = MAX_ANALYSIS_DIM / longest;
+    const scaled = document.createElement("canvas");
+    scaled.width = Math.max(1, Math.round(canvas.width * scale));
+    scaled.height = Math.max(1, Math.round(canvas.height * scale));
+    const ctx = scaled.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(canvas, 0, 0, scaled.width, scaled.height);
+    return { canvas: scaled, scale };
+  }
+
   function detectProducts(sourceCanvas, options = {}) {
-    const threshold = clamp(options.threshold ?? 0.72, 0.5, 0.95);
+    const threshold = clamp(options.threshold ?? 0.72, 0.2, 0.999);
     const iouThreshold = clamp(options.iouThreshold ?? 0.35, 0.2, 0.6);
-    const ctx = sourceCanvas.getContext("2d", { willReadFrequently: true });
-    const { width, height } = sourceCanvas;
+    const { canvas, scale } = downscaleForAnalysis(sourceCanvas);
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const { width, height } = canvas;
     const imageData = ctx.getImageData(0, 0, width, height);
     const pixels = imageData.data;
     const mask = new Uint8Array(width * height);
@@ -138,13 +213,7 @@
       for (let x = 0; x < width; x += 1) {
         const index = y * width + x;
         const i = index * 4;
-        const r = pixels[i];
-        const g = pixels[i + 1];
-        const b = pixels[i + 2];
-        const max = Math.max(r, g, b);
-        const min = Math.min(r, g, b);
-        const saturation = max === 0 ? 0 : (max - min) / max;
-        mask[index] = max > 70 && saturation > 0.16 && max < 245 ? 1 : 0;
+        mask[index] = isProductPixel(pixels[i], pixels[i + 1], pixels[i + 2]) ? 1 : 0;
       }
     }
 
@@ -226,39 +295,42 @@
         Math.round(sumG / pixelCount),
         Math.round(sumB / pixelCount),
       ];
-      let bestProduct = PRODUCTS[0];
+      let bestProduct = null;
       let bestDistance = Infinity;
       PRODUCTS.forEach((product) => {
-        const distance = colorDistance(average, product.color);
+        const distance = colorDistance(average, referenceColor(product));
         if (distance < bestDistance) {
           bestDistance = distance;
           bestProduct = product;
         }
       });
 
-      const score = clamp(
-        0.72 + 0.28 * (1 - bestDistance / 180),
-        threshold,
-        0.9999
-      );
+      // No colour match at all: report nothing rather than mislabelling the blob
+      // as PRODUCTS[0] (the old fallback produced fake positives on any photo).
+      if (!bestProduct || bestDistance > MAX_COLOR_DISTANCE) continue;
+
+      const score = clamp(1 - bestDistance / MAX_COLOR_DISTANCE, 0, 1);
+      if (score < threshold) continue;
+
+      const toOriginal = (value) => Math.round(value / scale);
       rawBoxes.push({
         sku_id: bestProduct.id,
         sku_name: bestProduct.name,
-        x,
-        y,
-        w,
-        h,
+        x: toOriginal(x),
+        y: toOriginal(y),
+        w: Math.max(1, toOriginal(w)),
+        h: Math.max(1, toOriginal(h)),
         score,
-        average,
+        color_distance: Math.round(bestDistance),
       });
     }
 
-    const detections = nms(rawBoxes, iouThreshold)
-      .filter((detection) => detection.score >= threshold)
-      .map(({ average, ...detection }) => ({
-        ...detection,
-        bbox: [detection.x, detection.y, detection.w, detection.h],
-      }));
+    // Threshold first, then suppress duplicates: the previous order let a
+    // low-scoring duplicate swallow a high-scoring box (and kept the wrong one).
+    const detections = nms(rawBoxes, iouThreshold).map((detection) => ({
+      ...detection,
+      bbox: [detection.x, detection.y, detection.w, detection.h],
+    }));
 
     return detections.sort((a, b) => b.score - a.score);
   }

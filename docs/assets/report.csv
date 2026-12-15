@@ -1,7 +1,7 @@
-sku_id,sku_name,x,y,w,h,score
-sku-e,紫色果酱,295,360,170,230,0.999616
-sku-f,薄荷糖果,510,360,170,230,0.999601
-sku-b,绿茶,295,90,170,230,0.999456
-sku-d,红色零食,80,360,170,230,0.999414
-sku-c,矿泉水,510,90,170,230,0.999104
-sku-a,橙汁汽水,80,90,170,230,0.998671
+﻿image,sku_id,sku_name,x,y,w,h,score,center_x,center_y,layer
+shelf.jpg,sku-f,Mint Candy,509,359,172,233,0.951180,595.0,475.5,2
+shelf.jpg,sku-d,Red Snack,80,359,172,233,0.946458,166.0,475.5,2
+shelf.jpg,sku-e,Purple Jam,294,359,172,233,0.940377,380.0,475.5,2
+shelf.jpg,sku-b,Green Tea,294,89,172,233,0.938450,380.0,205.5,1
+shelf.jpg,sku-c,Blue Water,509,89,172,233,0.937561,595.0,205.5,1
+shelf.jpg,sku-a,Orange Soda,78,88,172,233,0.930100,164.0,204.5,1
