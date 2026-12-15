@@ -6,7 +6,7 @@
   "detections": [
     {
       "sku_id": "sku-e",
-      "sku_name": "Purple Jam",
+      "sku_name": "紫色果酱",
       "x": 295,
       "y": 360,
       "w": 170,
@@ -16,7 +16,7 @@
     },
     {
       "sku_id": "sku-f",
-      "sku_name": "Mint Candy",
+      "sku_name": "薄荷糖果",
       "x": 510,
       "y": 360,
       "w": 170,
@@ -26,7 +26,7 @@
     },
     {
       "sku_id": "sku-b",
-      "sku_name": "Green Tea",
+      "sku_name": "绿茶",
       "x": 295,
       "y": 90,
       "w": 170,
@@ -36,7 +36,7 @@
     },
     {
       "sku_id": "sku-d",
-      "sku_name": "Red Snack",
+      "sku_name": "红色零食",
       "x": 80,
       "y": 360,
       "w": 170,
@@ -46,7 +46,7 @@
     },
     {
       "sku_id": "sku-c",
-      "sku_name": "Blue Water",
+      "sku_name": "矿泉水",
       "x": 510,
       "y": 90,
       "w": 170,
@@ -56,7 +56,7 @@
     },
     {
       "sku_id": "sku-a",
-      "sku_name": "Orange Soda",
+      "sku_name": "橙汁汽水",
       "x": 80,
       "y": 90,
       "w": 170,
