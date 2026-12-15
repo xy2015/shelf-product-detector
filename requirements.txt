@@ -3,3 +3,7 @@ numpy>=1.24
 
 # Optional dependency: required only when --backend onnx is used.
 # onnxruntime>=1.16
+#
+# Development / CI (equivalently: pip install -e ".[dev]"):
+# pytest>=7.4
+# ruff>=0.6
