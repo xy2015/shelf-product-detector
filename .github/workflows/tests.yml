@@ -35,6 +35,36 @@ jobs:
         env:
           PYTHONPATH: .
 
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r backend/requirements.txt httpx
+      - run: pip install -e .
+      - name: Backend integration tests
+        run: python -m unittest tests.test_backend -v
+        env:
+          PYTHONPATH: .
+      - name: Serve the console and hit the API
+        run: |
+          cd backend
+          uvicorn main:app --port 8000 &
+          sleep 5
+          curl -fsS http://127.0.0.1:8000/api/health
+          curl -fsS -X POST http://127.0.0.1:8000/api/detection/demo | head -c 300
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: cd frontend && npm install --no-audit --no-fund && npm run build
+
   lint:
     runs-on: ubuntu-latest
     steps:

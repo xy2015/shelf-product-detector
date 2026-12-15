@@ -1,0 +1,28 @@
+.git
+.github
+.gitignore
+
+# frontend build context: node_modules is huge, dist is rebuilt in the image
+frontend/node_modules
+frontend/dist
+
+# runtime data must never be baked into the image
+backend/data
+backend/uploads
+backend/dataset
+backend/runs
+backend/weights
+backend/exports
+backend/demo
+backend/*.db
+
+# local-only artifacts
+**/__pycache__
+*.py[cod]
+.venv
+.ruff_cache
+.pytest_cache
+.mypy_cache
+examples/output
+examples/references/*.png
+benchmarks/results*.json

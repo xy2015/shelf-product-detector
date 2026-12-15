@@ -27,3 +27,19 @@ benchmarks/results*.json
 
 # Local annotated image data URI kept out of the static repository
 docs/assets/annotated.js
+
+# Backend runtime data (SQLite, uploads, datasets, training runs)
+backend/uploads/
+backend/dataset/
+backend/runs/
+backend/exports/
+backend/demo/
+backend/data/
+backend/*.db
+backend/weights/*.pt
+backend/weights/*.onnx
+backend/weights/*.json
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
