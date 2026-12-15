@@ -49,7 +49,7 @@ h1 {
 }
 
 .subtitle {
-  max-width: 720px;
+  max-width: 760px;
   margin: 0 0 24px;
   color: rgba(255, 255, 255, 0.88);
   font-size: 17px;
@@ -66,9 +66,11 @@ h1 {
   align-items: center;
   justify-content: center;
   padding: 10px 16px;
+  border: 1px solid transparent;
   border-radius: 12px;
   text-decoration: none;
   font-weight: 600;
+  cursor: pointer;
   transition: transform 0.15s ease, background 0.15s ease;
 }
 
@@ -86,10 +88,86 @@ h1 {
   color: #fff;
 }
 
+.button.secondary {
+  background: #fff;
+  color: var(--accent);
+  border-color: var(--line);
+}
+
 .container {
   max-width: 1180px;
   margin: -22px auto 0;
   padding: 0 24px 40px;
+}
+
+.control-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px;
+  margin-bottom: 24px;
+}
+
+.control-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.upload-box {
+  border: 1.5px dashed var(--accent);
+  border-radius: 16px;
+  background: var(--accent-soft);
+  padding: 24px;
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.upload-box.dragging {
+  background: #d9ecfb;
+}
+
+.upload-box small {
+  color: var(--muted);
+}
+
+.settings {
+  display: grid;
+  gap: 14px;
+}
+
+.field label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+select,
+input[type="range"] {
+  width: 100%;
+}
+
+select {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--text);
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
 }
 
 .stats {
@@ -145,7 +223,7 @@ h1 {
   background: #eef1f4;
 }
 
-#annotated-svg {
+#result-canvas {
   display: block;
   width: 100%;
   height: auto;
@@ -282,10 +360,8 @@ code {
 }
 
 @media (max-width: 900px) {
-  .stats {
-    grid-template-columns: 1fr;
-  }
-
+  .stats,
+  .control-grid,
   .demo-grid {
     grid-template-columns: 1fr;
   }
