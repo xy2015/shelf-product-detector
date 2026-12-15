@@ -4,12 +4,13 @@
 
 ## 在线演示
 
-GitHub Pages 静态演示：<https://xy2015.github.io/shelf-product-detector/>
+GitHub Pages 中文演示：<https://xy2015.github.io/shelf-product-detector/>
 
-页面展示已保存的模板匹配检测结果、标注图、检测框坐标、置信度和报告下载入口；浏览器内不执行 OpenCV 或 ONNX 推理。
+页面支持上传货架图片、运行浏览器内置简化模板匹配、查看标注框、坐标、置信度和 JSON / CSV 报告下载。完整 OpenCV 模板匹配与 ONNX / YOLO 后端仍通过本地 Python CLI 运行。
 
 ## 功能
 
+- 网页端上传货架图片，浏览器离线运行示例商品定位
 - 按 SKU 参考图在货架图片中匹配商品位置
 - 多尺度模板匹配，适配轻微尺寸差异
 - NMS 去重：同一商品只保留置信度最高的检测框
@@ -99,9 +100,11 @@ shelf-product-detector/
 │   └── test_report.py       # JSON / CSV 导出测试
 ├── scripts/
 │   └── run_demo.sh          # Demo 一键运行脚本
-├── docs/                    # GitHub Pages 静态演示页面与资源
+├── docs/                    # GitHub Pages 中文交互演示页面与资源
 │   ├── index.html
 │   └── assets/
+│       ├── detector.js      # 浏览器端简化示例检测逻辑
+│       └── app.js           # 上传、标注渲染、结果列表与报告导出
 ├── .github/workflows/
 │   ├── tests.yml            # 单元测试 CI
 │   └── pages.yml            # GitHub Pages 部署工作流
@@ -168,7 +171,7 @@ PYTHONPATH=. python3 -m shelf_detector.cli detect \
 
 ## 可选扩展方向
 
-- 增加本地网页上传界面，展示标注结果与报告
+- 网页端接入 ONNX Runtime Web 或后端 API，替换浏览器简化示例检测
 - 同一 SKU 支持多张参考图
 - 增加模板匹配与 ONNX 检测结果的对比模式
 - 货架区域分割、商品行列统计和缺货检测
