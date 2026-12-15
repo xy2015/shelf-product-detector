@@ -1,0 +1,4 @@
+# Optional: only needed for "模型训练" / "导出 ONNX" in the console.
+ultralytics>=8.2
+onnxruntime>=1.16
+onnx>=1.15
