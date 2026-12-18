@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session  # noqa: E402
 from shelf_detector import __version__ as detector_version  # noqa: E402
 from shelf_detector import available_backends  # noqa: E402
 
-SERVICE_VERSION = "0.3.0"
+SERVICE_VERSION = "0.3.1"
 
 
 @asynccontextmanager

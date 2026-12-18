@@ -32,7 +32,7 @@ from .models import (
 from .report import save_all, save_csv, save_json, save_summary_csv
 from .sku_library import SkuLibrary, SkuLibraryError
 
-__version__ = "0.2.0"
+__version__ = "0.3.1"
 
 __all__ = [
     "__version__",
