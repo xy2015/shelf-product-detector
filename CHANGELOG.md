@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2
+
+- 2026-12-19：`shelf_detector` 改为 PEP 562 懒加载 OpenCV 相关导出，未装 `cv2` 时
+  `import shelf_detector`、`__version__` 与 models/config/analysis 仍可用，访问检测/
+  标注等名字时才报带安装提示的 `ImportError`；新增 `tests/test_lazy_import.py` 守住该行为。
+
 ## 0.3.1
 
 - 修复 `shelf_detector.__version__` 停留在 0.2.0 的版本漂移，新增版本一致性测试守住全部版本副本。
