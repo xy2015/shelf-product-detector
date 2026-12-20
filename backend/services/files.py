@@ -39,6 +39,32 @@ def safe_join(root: Path, name: str) -> Path:
     return path
 
 
+async def read_upload_limited(file, limit: int | None = None) -> bytes:
+    """Read an ``UploadFile`` in chunks, refusing anything over the cap.
+
+    ``await file.read()`` loads the whole body into memory before
+    :func:`save_upload` can check its size, so a huge upload is a memory
+    DoS. Reading at most ``limit + 1`` bytes keeps the same error message
+    while bounding memory use.
+    """
+
+    cap = config.MAX_UPLOAD_BYTES if limit is None else limit
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(min(1024 * 1024, cap + 1 - total))
+        if not chunk:
+            break
+        chunks.append(chunk)
+        total += len(chunk)
+        if total > cap:
+            raise FileAccessError(
+                f"文件过大（超过 {cap / 1024 / 1024:.0f} MB），上限 "
+                f"{cap / 1024 / 1024:.0f} MB"
+            )
+    return b"".join(chunks)
+
+
 def save_upload(data: bytes, filename: str | None, directory: Path) -> Path:
     """Store an uploaded image under ``directory`` with a fresh UUID name."""
 
