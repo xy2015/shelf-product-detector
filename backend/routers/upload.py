@@ -5,7 +5,7 @@ from __future__ import annotations
 import config
 import cv2
 from fastapi import APIRouter, File, HTTPException, UploadFile
-from services.files import FileAccessError, save_upload, url_for
+from services.files import FileAccessError, read_upload_limited, save_upload, url_for
 
 router = APIRouter(prefix="/api/upload", tags=["Upload"])
 
@@ -14,8 +14,8 @@ router = APIRouter(prefix="/api/upload", tags=["Upload"])
 async def upload_image(file: UploadFile = File(...)) -> dict[str, object]:
     """Store one shelf photo and return its absolute path plus public URL."""
 
-    data = await file.read()
     try:
+        data = await read_upload_limited(file)
         path = save_upload(data, file.filename, config.IMAGE_DIR)
     except FileAccessError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

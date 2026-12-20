@@ -12,7 +12,7 @@ from database import crud, get_db
 from database.seed import ensure_demo_library
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from models import SkuCreate, SkuUpdate, get_service
-from services.files import FileAccessError, save_upload
+from services.files import FileAccessError, read_upload_limited, save_upload
 from sqlalchemy.orm import Session
 
 from shelf_detector import Sku, SkuLibrary, SkuLibraryError
@@ -79,8 +79,8 @@ def seed_demo(db: Session = Depends(get_db)) -> dict[str, Any]:
 async def upload_reference(file: UploadFile = File(...)) -> dict[str, Any]:
     """Upload a reference crop before the SKU row exists."""
 
-    data = await file.read()
     try:
+        data = await read_upload_limited(file)
         path = save_upload(data, file.filename, config.REFERENCE_DIR)
     except FileAccessError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -126,8 +126,8 @@ async def replace_reference(
     if record is None:
         raise HTTPException(status_code=404, detail="SKU 不存在")
 
-    data = await file.read()
     try:
+        data = await read_upload_limited(file)
         path = save_upload(data, file.filename, config.REFERENCE_DIR)
     except FileAccessError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

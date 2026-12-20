@@ -12,7 +12,13 @@ from database import crud, get_db
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from models import LabelsPayload
-from services.files import FileAccessError, safe_join, safe_name, save_upload
+from services.files import (
+    FileAccessError,
+    read_upload_limited,
+    safe_join,
+    safe_name,
+    save_upload,
+)
 from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/api/annotate", tags=["Annotation"])
@@ -147,8 +153,8 @@ def save_labels(
 
 @router.post("/upload")
 async def upload_dataset_image(file: UploadFile = File(...)) -> dict[str, Any]:
-    data = await file.read()
     try:
+        data = await read_upload_limited(file)
         path = save_upload(data, file.filename, config.DATASET_IMAGES)
     except FileAccessError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

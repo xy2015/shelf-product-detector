@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.3
+
+- 2026-12-20：四处图片上传（货架图、标注数据集、SKU 参考图×2）改为分块限量
+  读取（`read_upload_limited`），最多读入上限+1 字节即拒绝超大文件，不再先把
+  整个请求体读进内存再查大小；新增 `tests/test_upload_limit.py` 守住该行为。
+
 ## 0.3.2
 
 - 2026-12-19：`shelf_detector` 改为 PEP 562 懒加载 OpenCV 相关导出，未装 `cv2` 时
