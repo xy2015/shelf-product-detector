@@ -12,7 +12,12 @@ from database import crud, get_db
 from database.seed import ensure_demo_library
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from models import SkuCreate, SkuUpdate, get_service
-from services.files import FileAccessError, read_upload_limited, save_upload
+from services.files import (
+    FileAccessError,
+    read_upload_limited,
+    resolve_reference_path,
+    save_upload,
+)
 from sqlalchemy.orm import Session
 
 from shelf_detector import Sku, SkuLibrary, SkuLibraryError
@@ -108,11 +113,21 @@ def create_sku(payload: SkuCreate, db: Session = Depends(get_db)) -> dict[str, A
             status_code=400,
             detail="请先上传参考图（POST /api/skus/reference）再创建 SKU",
         )
-    reference_path = config.REFERENCE_DIR / reference
-    if not reference_path.is_file():
-        raise HTTPException(status_code=400, detail=f"参考图不存在：{reference}")
+    try:
+        reference_path = resolve_reference_path(reference)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=400, detail=f"参考图不存在：{reference}") from exc
+    except FileAccessError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    data["expected_aspect_ratio"] = _aspect_ratio(reference_path)
+    aspect = _aspect_ratio(reference_path)
+    if aspect is None:
+        raise HTTPException(status_code=400, detail="参考图无法解码")
+    # Store the normalised in-directory relative path, never the raw input.
+    data["reference_image"] = reference_path.relative_to(
+        config.REFERENCE_DIR.resolve()
+    ).as_posix()
+    data["expected_aspect_ratio"] = aspect
     record = crud.create_sku(db, data)
     _invalidate()
     return record.to_dict()
@@ -175,9 +190,9 @@ def delete_sku(sku_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
 
     still_used = crud.list_skus(db)
     if reference and not any(row.reference_image == reference for row in still_used):
-        candidate = config.REFERENCE_DIR / reference
-        with contextlib.suppress(OSError):
-            candidate.unlink(missing_ok=True)
+        # A legacy/poisoned row must not turn delete into arbitrary unlink.
+        with contextlib.suppress(FileAccessError, FileNotFoundError, OSError):
+            resolve_reference_path(reference).unlink(missing_ok=True)
 
     return {"message": "已删除", "sku_id": sku_id}
 
@@ -194,9 +209,14 @@ def duplicate_sku(
 
     reference = source.reference_image
     if reference:
-        suffix = f"_{uuid.uuid4().hex[:6]}"
-        original = config.REFERENCE_DIR / reference
-        if original.is_file():
+        try:
+            original = resolve_reference_path(reference)
+        except FileAccessError:
+            reference = ""  # do not propagate an out-of-directory path
+        except FileNotFoundError:
+            pass  # keep the stored name, as before, when the file is gone
+        else:
+            suffix = f"_{uuid.uuid4().hex[:6]}"
             copy = config.REFERENCE_DIR / f"{original.stem}{suffix}{original.suffix}"
             copy.write_bytes(original.read_bytes())
             reference = copy.name

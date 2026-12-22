@@ -249,6 +249,26 @@ class BackendApiTest(unittest.TestCase):
         missing_weights = self.client.post("/api/training/export", json={})
         self.assertEqual(missing_weights.status_code, 400)
 
+    def test_09_sku_reference_path_traversal_rejected(self) -> None:
+        # A valid image outside uploads/references must not be registrable:
+        # the stored name is later used to copy/unlink the file.
+        outside = DATA_DIR / "outside.png"
+        outside.write_bytes(_png_bytes(np.full((10, 10, 3), 128, dtype=np.uint8)))
+        for reference in ("../../outside.png", str(outside)):
+            rejected = self.client.post(
+                "/api/skus",
+                json={
+                    "sku_id": "evil-sku",
+                    "name": "Evil",
+                    "reference_image": reference,
+                },
+            )
+            self.assertEqual(rejected.status_code, 400, rejected.text)
+        self.assertNotIn(
+            "evil-sku", {item["sku_id"] for item in self.client.get("/api/skus").json()}
+        )
+        self.assertTrue(outside.is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

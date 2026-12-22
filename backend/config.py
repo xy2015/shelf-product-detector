@@ -72,6 +72,9 @@ ONNX_CONFIDENCE = float(os.getenv("ONNX_CONFIDENCE", "0.35"))
 
 # --- uploads -----------------------------------------------------------------
 MAX_UPLOAD_BYTES = int(float(os.getenv("MAX_UPLOAD_MB", "25")) * 1024 * 1024)
+# Pixel cap: a small compressed file can still decode to a huge bitmap
+# (decompression bomb), so dimensions are checked from the header first.
+MAX_IMAGE_PIXELS = int(float(os.getenv("MAX_IMAGE_MEGAPIXELS", "40")) * 1_000_000)
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 IMAGE_SUFFIXES = tuple(sorted(ALLOWED_EXTENSIONS))
 

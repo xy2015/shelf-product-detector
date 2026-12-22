@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import struct
 import uuid
 from pathlib import Path
 
@@ -64,6 +65,64 @@ async def read_upload_limited(file, limit: int | None = None) -> bytes:
             )
     return b"".join(chunks)
 
+def image_dimensions(data: bytes) -> tuple[int, int] | None:
+    """Read (width, height) from the image header without decoding pixels.
+
+    Supports PNG/JPEG/BMP/WebP (the allowed upload types). Returns None
+    when the header is unrecognised or truncated; the existing decode
+    check downstream then rejects the file as before.
+    """
+
+    if len(data) >= 24 and data[:8] == b"\x89PNG\r\n\x1a\n" and data[12:16] == b"IHDR":
+        width, height = struct.unpack(">II", data[16:24])
+        return width, height
+    if len(data) >= 26 and data[:2] == b"BM":
+        width, height = struct.unpack("<ii", data[18:26])
+        return abs(width), abs(height)
+    if len(data) >= 30 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        chunk = data[12:16]
+        if chunk == b"VP8X" and len(data) >= 30:
+            width = int.from_bytes(data[24:27], "little") + 1
+            height = int.from_bytes(data[27:30], "little") + 1
+            return width, height
+        if chunk == b"VP8L" and len(data) >= 25:
+            bits = int.from_bytes(data[21:25], "little")
+            return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+        if chunk == b"VP8 " and len(data) >= 30:
+            width = struct.unpack("<H", data[26:28])[0] & 0x3FFF
+            height = struct.unpack("<H", data[28:30])[0] & 0x3FFF
+            return width, height
+        return None
+    if len(data) >= 4 and data[:2] == b"\xff\xd8":
+        pos = 2
+        while pos + 9 < len(data):
+            if data[pos] != 0xFF:
+                return None
+            marker = data[pos + 1]
+            if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+                pos += 2
+                continue
+            seg_len = struct.unpack(">H", data[pos + 2 : pos + 4])[0]
+            if seg_len < 2:
+                return None
+            # SOF0-SOF15 except DHT(0xC4), JPG(0xC8), DAC(0xCC)
+            if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                height, width = struct.unpack(">HH", data[pos + 5 : pos + 9])
+                return width, height
+            pos += 2 + seg_len
+    return None
+
+
+def check_image_pixels(data: bytes, limit: int | None = None) -> None:
+    """Reject images whose decoded bitmap would exceed the pixel cap."""
+
+    cap = config.MAX_IMAGE_PIXELS if limit is None else limit
+    dims = image_dimensions(data)
+    if dims is not None and dims[0] * dims[1] > cap:
+        raise FileAccessError(
+            f"图片尺寸过大（{dims[0]}x{dims[1]}），上限 {cap // 1_000_000} 百万像素"
+        )
+
 
 def save_upload(data: bytes, filename: str | None, directory: Path) -> Path:
     """Store an uploaded image under ``directory`` with a fresh UUID name."""
@@ -81,6 +140,7 @@ def save_upload(data: bytes, filename: str | None, directory: Path) -> Path:
             f"文件过大（{len(data) / 1024 / 1024:.1f} MB），上限 "
             f"{config.MAX_UPLOAD_BYTES / 1024 / 1024:.0f} MB"
         )
+    check_image_pixels(data)
 
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / f"{uuid.uuid4().hex}{suffix}"
@@ -95,6 +155,26 @@ def url_for(path: Path | str) -> str | None:
     if not _within(candidate, config.UPLOAD_DIR):
         return None
     return "/uploads/" + candidate.relative_to(config.UPLOAD_DIR).as_posix()
+
+
+def resolve_reference_path(reference: str, root: Path | None = None) -> Path:
+    """Validate a client supplied SKU reference image name.
+
+    The value is stored on the SKU row and later joined onto the reference
+    directory to copy (duplicate) or delete the file, so an unchecked
+    ``../../…`` or absolute path would turn those endpoints into arbitrary
+    file read/delete. Only an existing image inside the reference directory
+    (demo references live in a ``demo/`` subfolder) is accepted.
+    """
+
+    if not reference:
+        raise FileAccessError("缺少 reference_image")
+    path = safe_join(root if root is not None else config.REFERENCE_DIR, reference)
+    if path.suffix.lower() not in config.ALLOWED_EXTENSIONS:
+        raise FileAccessError(f"不支持的图片类型：{path.suffix}")
+    if not path.is_file():
+        raise FileNotFoundError(str(path))
+    return path
 
 
 def resolve_image_path(raw: str, roots: tuple[Path, ...] | None = None) -> Path:
