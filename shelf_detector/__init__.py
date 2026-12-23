@@ -43,7 +43,7 @@ if TYPE_CHECKING:  # pragma: no cover - import-time names for type checkers
     from .report import save_all, save_csv, save_json, save_summary_csv
     from .sku_library import SkuLibrary, SkuLibraryError
 
-__version__ = "0.3.4"
+__version__ = "0.3.5"
 
 # name -> (submodule, attribute); resolved on first access via __getattr__.
 _LAZY_EXPORTS: dict[str, tuple[str, str]] = {

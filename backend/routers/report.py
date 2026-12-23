@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from shelf_detector import available_backends
+from shelf_detector.report import csv_safe_cell
 
 router = APIRouter(prefix="/api/report", tags=["Report"])
 
@@ -67,7 +68,7 @@ def _write_csv(path: Any, header: list[str], rows: list[list[Any]]) -> str:
     with open(path, "w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.writer(handle)
         writer.writerow(header)
-        writer.writerows(rows)
+        writer.writerows([[csv_safe_cell(cell) for cell in row] for row in rows])
     return str(path)
 
 

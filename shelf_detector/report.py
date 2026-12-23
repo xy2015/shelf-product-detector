@@ -32,7 +32,30 @@ CSV_FIELDS = [
 
 SUMMARY_FIELDS = ["sku_id", "sku_name", "count", "share", "mean_score", "layers"]
 
-__all__ = ["save_json", "save_csv", "save_summary_csv", "save_all", "CSV_FIELDS"]
+__all__ = [
+    "save_json",
+    "save_csv",
+    "save_summary_csv",
+    "save_all",
+    "CSV_FIELDS",
+    "csv_safe_cell",
+]
+
+
+def csv_safe_cell(value: Any) -> Any:
+    """Neutralise spreadsheet formula injection in a CSV cell.
+
+    SKU names/ids are user-controlled; a value starting with ``=``, ``+``,
+    ``-``, ``@`` (or a tab/CR before them) is executed as a formula when the
+    export is opened in Excel/Sheets. Prefixing an apostrophe keeps it text.
+    Non-string cells (numbers) pass through unchanged.
+    """
+
+    if not isinstance(value, str) or not value:
+        return value
+    if value[0] in "\t\r" or value.lstrip(" \t\r")[:1] in ("=", "+", "-", "@", "|"):
+        return "'" + value
+    return value
 
 
 def _prepare(path: str) -> str:
@@ -59,9 +82,9 @@ def save_csv(report: Report, path: str) -> str:
             center_x, center_y = detection.center
             writer.writerow(
                 {
-                    "image": report.image,
-                    "sku_id": detection.sku_id,
-                    "sku_name": detection.sku_name,
+                    "image": csv_safe_cell(report.image),
+                    "sku_id": csv_safe_cell(detection.sku_id),
+                    "sku_name": csv_safe_cell(detection.sku_name),
                     "x": detection.x,
                     "y": detection.y,
                     "w": detection.w,
@@ -84,8 +107,8 @@ def save_summary_csv(summary: Sequence[Any], path: str) -> str:
         for item in summary:
             writer.writerow(
                 {
-                    "sku_id": item.sku_id,
-                    "sku_name": item.sku_name,
+                    "sku_id": csv_safe_cell(item.sku_id),
+                    "sku_name": csv_safe_cell(item.sku_name),
                     "count": item.count,
                     "share": f"{item.share:.4f}",
                     "mean_score": f"{item.mean_score:.4f}",

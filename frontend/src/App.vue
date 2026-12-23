@@ -57,7 +57,7 @@ import { useRoute } from 'vue-router'
 import api from '@/api'
 
 const route = useRoute()
-const version = ref('0.3.4')
+const version = ref('0.3.5')
 const title = computed(() => (route.meta.title as string) || '货架商品识别系统')
 
 onMounted(async () => {
