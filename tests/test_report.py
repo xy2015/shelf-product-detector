@@ -9,6 +9,7 @@ import numpy as np
 from shelf_detector.models import SCHEMA_VERSION, Detection, Report
 from shelf_detector.report import (
     CSV_FIELDS,
+    csv_safe_cell,
     load_json,
     save_all,
     save_csv,
@@ -126,6 +127,31 @@ class SaveAllTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             paths = save_all(sample_report(), tmp)
             self.assertNotIn("annotated", paths)
+
+
+class CsvFormulaInjectionTest(unittest.TestCase):
+    def test_formula_like_cells_are_neutralised(self) -> None:
+        for value in ("=2+2", "+cmd", "-cmd", "@SUM(A1)", "\t=2+2", " =2+2"):
+            self.assertTrue(csv_safe_cell(value).startswith("'"), value)
+
+    def test_plain_and_numeric_cells_unchanged(self) -> None:
+        self.assertEqual(csv_safe_cell("橙味汽水"), "橙味汽水")
+        self.assertEqual(csv_safe_cell(-1.5), -1.5)
+        self.assertEqual(csv_safe_cell(""), "")
+
+    def test_exported_csv_escapes_sku_name(self) -> None:
+        report = Report(
+            image="shelf.jpg",
+            width=10,
+            height=10,
+            detections=[Detection("=evil", "=HYPERLINK(1)", 0, 0, 5, 5, 0.9)],
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = save_csv(report, os.path.join(tmp, "report.csv"))
+            with open(path, encoding="utf-8-sig", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual(rows[0]["sku_id"], "'=evil")
+            self.assertEqual(rows[0]["sku_name"], "'=HYPERLINK(1)")
 
 
 if __name__ == "__main__":
