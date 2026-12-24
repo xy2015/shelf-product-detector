@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session  # noqa: E402
 from shelf_detector import __version__ as detector_version  # noqa: E402
 from shelf_detector import available_backends  # noqa: E402
 
-SERVICE_VERSION = "0.3.5"
+SERVICE_VERSION = "0.3.6"
 
 
 @asynccontextmanager
@@ -48,6 +48,19 @@ app = FastAPI(
     version=SERVICE_VERSION,
     lifespan=lifespan,
 )
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    # 上传图/导出文件与控制台同源提供：禁止 MIME 嗅探、禁止被第三方
+    # 页面 iframe 嵌套（点击劫持），外链不带来源 URL。
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault(
+        "Referrer-Policy", "strict-origin-when-cross-origin"
+    )
+    return response
+
 
 app.add_middleware(
     CORSMiddleware,
