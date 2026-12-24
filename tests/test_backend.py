@@ -70,6 +70,16 @@ class BackendApiTest(unittest.TestCase):
         self.assertIn("template", meta["backends"])
         self.assertEqual(meta["sku_count"], 6)
 
+    def test_01b_security_headers(self) -> None:
+        for path in ("/api/health", "/api/no-such-route"):
+            headers = self.client.get(path).headers
+            self.assertEqual(headers.get("x-content-type-options"), "nosniff")
+            self.assertEqual(headers.get("x-frame-options"), "SAMEORIGIN")
+            self.assertEqual(
+                headers.get("referrer-policy"),
+                "strict-origin-when-cross-origin",
+            )
+
     def test_02_demo_library_seeded(self) -> None:
         skus = self.client.get("/api/skus").json()
         self.assertEqual(len(skus), 6)

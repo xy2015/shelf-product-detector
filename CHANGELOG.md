@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.6
+
+- 2026-12-24：所有 HTTP 响应统一加安全响应头
+  `X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`、
+  `Referrer-Policy: strict-origin-when-cross-origin`，防 MIME 嗅探、
+  第三方 iframe 点击劫持与来源 URL 泄露；API 错误响应同样生效，
+  新增后端回归测试 1 项。
+
 ## 0.3.5
 
 - 2026-12-23：CSV 导出防公式注入。SKU 名称/编号为用户可控输入，以
